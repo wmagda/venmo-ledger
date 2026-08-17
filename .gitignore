@@ -1,0 +1,8 @@
+credentials.json
+token.json
+.env
+worker
+/worker
+venmo-worker
+venmo-worker.log
+*.log
