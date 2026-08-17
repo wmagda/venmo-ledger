@@ -1,7 +1,7 @@
 # Lovable Admin UI — `/admin/payments` Design Notes
 
 This doc tells Lovable exactly what to build for the Venmo transaction tracker
-that lives inside the existing Salsa Collective admin panel.
+that lives inside the existing organization admin panel.
 
 **Integration:** The Go worker (`venmo-ledger`) only **writes** to Postgres.
 Lovable reads the same Supabase tables directly — the two never talk to each other.
@@ -241,7 +241,7 @@ const { data } = await supabase.from('weekly_totals').select('*');
 | `txn_type` | text | **yes** | `payment_received`, `payment_sent`, `bank_transfer`, or `expense` |
 | `amount` | numeric(12,2) | **yes** | Always positive; direction is in `txn_type` |
 | `counterparty` | text | **yes** | Person or entity name |
-| `venmo_handle` | text | no | e.g. `@salsacollective` |
+| `venmo_handle` | text | no | e.g. `@youraccount` |
 | `note` | text | no | Venmo note or description |
 | `category` | text | no | For manual grouping (UI-managed) |
 | `txn_date` | timestamptz | **yes** | When the transaction actually happened |
@@ -255,7 +255,7 @@ add a separate `transaction_tags` table later.
 
 ## 5. How this lives alongside Tanda
 
-The existing Salsa Collective admin panel (`/admin/inbox`) stays exactly as-is.
+The existing organization admin panel (`/admin/inbox`) stays exactly as-is.
 This adds a **new tab/section** called "Payments" at `/admin/payments`.
 
 Navigation suggestion:

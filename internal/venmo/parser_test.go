@@ -16,7 +16,7 @@ func TestClassify_PaymentReceived(t *testing.T) {
 		<p class="transaction-note secondary-text">Class</p>
 		<h3>Date</h3><p>Jun 22, 2026</p>
 		<h3>Transaction ID</h3><p>4625556596387212986</p>
-		<h3>Sent to</h3><p> @salsacollective </p>
+		<h3>Sent to</h3><p> @youraccount </p>
 	</html>`
 
 	p := New()
@@ -39,7 +39,7 @@ func TestClassify_PaymentReceived(t *testing.T) {
 	if result.VenmoTxnID != "4625556596387212986" {
 		t.Errorf("txn id: got %s", result.VenmoTxnID)
 	}
-	if result.VenmoHandle != "@salsacollective" {
+	if result.VenmoHandle != "@youraccount" {
 		t.Errorf("handle: got %s", result.VenmoHandle)
 	}
 	if !result.TxnDate.Equal(time.Date(2026, 6, 22, 0, 0, 0, 0, time.UTC)) {
@@ -55,7 +55,7 @@ func TestClassify_PaymentReceived_HundredDollars(t *testing.T) {
 		<p class="transaction-note secondary-text">June</p>
 		<h3>Date</h3><p>Jun 10, 2026</p>
 		<h3>Transaction ID</h3><p>4616890265482993068</p>
-		<h3>Sent to</h3><p> @salsacollective </p>
+		<h3>Sent to</h3><p> @youraccount </p>
 	</html>`
 
 	p := New()
@@ -103,7 +103,7 @@ func TestClassify_PaymentSent(t *testing.T) {
 func TestClassify_Statement_Skipped(t *testing.T) {
 	body := "<html>statement content</html>"
 	p := New()
-	_, ok := p.Classify("@salsacollective, your May 2026 statement is ready", "Venmo <venmo@venmo.com>", body)
+	_, ok := p.Classify("@youraccount, your May 2026 statement is ready", "Venmo <venmo@venmo.com>", body)
 	if ok {
 		t.Fatal("expected statement to be skipped")
 	}
@@ -138,8 +138,8 @@ func TestCleanNote(t *testing.T) {
 	}{
 		{"Class", "Class"},
 		{"June dues", "June dues"},
-		{"💸 to Salsa Collective", ""},
-		{"💸 to Salsa Collective", ""},
+		{"💸 to Your Org", "to Your Org"},
+		{"💸 to Your Org", "to Your Org"},
 		{"  Social  ", "Social"},
 	}
 	for _, tt := range tests {

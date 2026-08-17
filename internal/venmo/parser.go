@@ -229,7 +229,6 @@ func IsVenmoPaymentEmail(subject, from string) bool {
 func CleanNote(note string) string {
 	// Remove emoji variants of the money bag/send icon
 	note = strings.ReplaceAll(note, "💸", "")
-	note = strings.ReplaceAll(note, "to Salsa Collective", "")
 	note = strings.TrimSpace(note)
 	// Collapse multiple spaces
 	re := regexp.MustCompile(`\s+`)
