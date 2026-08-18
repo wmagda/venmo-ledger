@@ -148,6 +148,9 @@ SELECT * FROM transactions ORDER BY txn_date DESC;
 
 The UI (Lovable or React) talks to Supabase directly — same pattern as [tanda](https://github.com/wmagda/tanda-lead-intake).
 
+<img width="1414" height="929" alt="Screenshot 2026-08-17 at 5 59 22 PM" src="https://github.com/user-attachments/assets/e16be651-e0e2-450e-a626-5b5cc259de1e" />
+
+
 ---
 
 ## Production notes
