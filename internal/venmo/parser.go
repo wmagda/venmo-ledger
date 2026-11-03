@@ -66,6 +66,8 @@ func classifyEmailType(subject string) int {
 		return typeStatement
 	case strings.Contains(subj, "paid you"):
 		return typePaymentReceived
+	case rePaidToAccount.MatchString(subj): // "Matt Ferreri paid $10.00 to your Venmo account."
+		return typePaymentReceived
 	case strings.Contains(subj, "You paid"):
 		return typePaymentSent
 	default:
@@ -76,6 +78,7 @@ func classifyEmailType(subject string) int {
 // subject patterns
 var (
 	rePaidReceived = regexp.MustCompile(`^(.+?)\s+paid you\s+\$?(\d+\.?\d*)`)
+	rePaidToAccount = regexp.MustCompile(`^(.+?)\s+paid\s+\$?(\d+\.?\d*)\s+to your Venmo account`)
 	rePaidSent     = regexp.MustCompile(`^You paid\s+(.+?)\s+\$?(\d+\.?\d*)`)
 )
 
@@ -96,6 +99,9 @@ func (p *Parser) parsePaymentReceived(subject, body string) (*ClassifyResult, bo
 
 	// From subject: "Cara Doyle paid you $10.00"
 	if matches := rePaidReceived.FindStringSubmatch(subject); len(matches) >= 3 {
+		r.Counterparty = strings.TrimSpace(matches[1])
+		r.Amount = parseAmount(matches[2])
+	} else if matches := rePaidToAccount.FindStringSubmatch(subject); len(matches) >= 3 {
 		r.Counterparty = strings.TrimSpace(matches[1])
 		r.Amount = parseAmount(matches[2])
 	}
