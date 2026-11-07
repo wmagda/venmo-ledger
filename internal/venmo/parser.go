@@ -128,13 +128,12 @@ func (p *Parser) parsePaymentReceived(subject, body string) (*ClassifyResult, bo
 			r.VenmoTxnID = strings.TrimSpace(m[1])
 		}
 
-		if m := reSentTo.FindStringSubmatch(body); len(m) >= 2 {
+		// "Received from" = the payer's handle. Do NOT use "Sent to" here:
+		// in received-payment emails (especially "paid $X to your Venmo
+		// account"), "Sent to" is the destination account (ours), not the
+		// counterparty.
+		if m := reReceivedFrom.FindStringSubmatch(body); len(m) >= 2 {
 			r.VenmoHandle = strings.TrimSpace(m[1])
-		}
-		if r.VenmoHandle == "" {
-			if m := reReceivedFrom.FindStringSubmatch(body); len(m) >= 2 {
-				r.VenmoHandle = strings.TrimSpace(m[1])
-			}
 		}
 
 		if m := reDateField.FindStringSubmatch(body); len(m) >= 2 {
@@ -174,13 +173,9 @@ func (p *Parser) parsePaymentSent(subject, body string) (*ClassifyResult, bool) 
 		if m := reTransactionID.FindStringSubmatch(body); len(m) >= 2 {
 			r.VenmoTxnID = strings.TrimSpace(m[1])
 		}
+		// "Sent to" = the recipient's handle (the counterparty when we pay).
 		if m := reSentTo.FindStringSubmatch(body); len(m) >= 2 {
 			r.VenmoHandle = strings.TrimSpace(m[1])
-		}
-		if r.VenmoHandle == "" {
-			if m := reReceivedFrom.FindStringSubmatch(body); len(m) >= 2 {
-				r.VenmoHandle = strings.TrimSpace(m[1])
-			}
 		}
 		if m := reDateField.FindStringSubmatch(body); len(m) >= 2 {
 			r.TxnDate = parseVenmoDate(strings.TrimSpace(m[1]))

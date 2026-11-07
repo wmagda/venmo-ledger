@@ -39,11 +39,33 @@ func TestClassify_PaymentReceived(t *testing.T) {
 	if result.VenmoTxnID != "4625556596387212986" {
 		t.Errorf("txn id: got %s", result.VenmoTxnID)
 	}
-	if result.VenmoHandle != "@youraccount" {
-		t.Errorf("handle: got %s", result.VenmoHandle)
+	if result.VenmoHandle != "" {
+		t.Errorf("handle: got %q, want empty (Sent-to is our own account, not the payer's)", result.VenmoHandle)
 	}
 	if !result.TxnDate.Equal(time.Date(2026, 6, 22, 0, 0, 0, 0, time.UTC)) {
 		t.Errorf("date: got %v, want 2026-06-22", result.TxnDate)
+	}
+}
+
+func TestClassify_PaymentReceived_ReceivedFromHandle(t *testing.T) {
+	// Payer's handle should come from "Received from", never "Sent to".
+	body := `<html>
+		<p class="profile-image"><img alt="Cara Doyle image" src="..."></p>
+		<div class="amount-container__amount-text">10</div>
+		<div class="amount-container__text-high">00</div>
+		<h3>Date</h3><p>Jun 22, 2026</p>
+		<h3>Transaction ID</h3><p>4625556596387212986</p>
+		<h3>Sent to</h3><p> @salsacollective </p>
+		<h3>Received from</h3><p> @caradoyle </p>
+	</html>`
+
+	p := New()
+	result, ok := p.Classify("Cara Doyle paid you $10.00", "Venmo <venmo@venmo.com>", body)
+	if !ok {
+		t.Fatal("expected classified")
+	}
+	if result.VenmoHandle != "@caradoyle" {
+		t.Errorf("handle: got %q, want @caradoyle", result.VenmoHandle)
 	}
 }
 
