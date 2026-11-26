@@ -120,12 +120,11 @@ func (s *Service) Start() {
 
 func (s *Service) loop() {
 	log.Printf("[gmail] first poll: looking back %s", s.initialLookback)
-	s.lastPoll = time.Now().Add(-s.initialLookback)
 	_ = s.pollOnce()
 
 	ticker := time.NewTicker(s.pollInterval)
 	defer ticker.Stop()
-	log.Printf("[gmail] polling every %s for %s", s.pollInterval, s.selfEmail)
+	log.Printf("[gmail] polling every %s (window=%s) for %s", s.pollInterval, s.initialLookback, s.selfEmail)
 
 	for {
 		select {
@@ -144,28 +143,49 @@ func (s *Service) PollOnce() error {
 }
 
 func (s *Service) pollOnce() error {
-	since := s.lastPoll
-	now := time.Now()
-
-	// Query for Venmo emails since last poll
+	// Always search a fixed lookback window instead of an incremental watermark:
+	// Gmail's search index (after:) can lag behind real-time delivery, and any
+	// transient DB error on an earlier poll must be retried on subsequent polls.
+	since := time.Now().Add(-s.initialLookback)
 	query := fmt.Sprintf("from:venmo@venmo.com after:%d", since.Unix())
-	resp, err := s.gmailSvc.Users.Messages.List(s.selfEmail).Q(query).MaxResults(50).Do()
-	if err != nil {
-		return fmt.Errorf("list messages: %w", err)
+
+	var allMessages []*gm.Message
+	var pageToken string
+	for {
+		call := s.gmailSvc.Users.Messages.List(s.selfEmail).Q(query).MaxResults(100)
+		if pageToken != "" {
+			call = call.PageToken(pageToken)
+		}
+		resp, err := call.Do()
+		if err != nil {
+			return fmt.Errorf("list messages: %w", err)
+		}
+		allMessages = append(allMessages, resp.Messages...)
+		if resp.NextPageToken == "" {
+			break
+		}
+		pageToken = resp.NextPageToken
 	}
 
-	if len(resp.Messages) == 0 {
-		log.Printf("[gmail] poll: 0 new Venmo emails (since %s)", since.Format(time.RFC3339))
-		s.lastPoll = now
+	if len(allMessages) == 0 {
+		log.Printf("[gmail] poll: 0 Venmo emails in window (since %s)", since.Format(time.RFC3339))
 		return nil
 	}
 
-	log.Printf("[gmail] poll: %d Venmo email(s) to process", len(resp.Messages))
-
 	var processed, ingested, skipped, errors int
-	watermark := since
 
-	for _, msgMeta := range resp.Messages {
+	for _, msgMeta := range allMessages {
+		existing, err := s.lookupMessage(msgMeta.Id)
+		if err != nil {
+			log.Printf("[gmail] lookup msg=%s: %v", msgMeta.Id, err)
+			errors++
+			continue
+		}
+		if existing {
+			processed++
+			continue
+		}
+
 		msg, err := s.gmailSvc.Users.Messages.Get(s.selfEmail, msgMeta.Id).Format("full").Do()
 		if err != nil {
 			log.Printf("[gmail] fetch msg=%s: %v", msgMeta.Id, err)
@@ -176,22 +196,6 @@ func (s *Service) pollOnce() error {
 		subj := findHeader(msg.Payload.Headers, "Subject")
 		from := findHeader(msg.Payload.Headers, "From")
 		date := parseDateHeader(findHeader(msg.Payload.Headers, "Date"))
-		if date.After(watermark) {
-			watermark = date
-		}
-
-		existing, err := s.lookupMessage(msgMeta.Id)
-		if err != nil {
-			log.Printf("[gmail] lookup msg=%s: %v", msgMeta.Id, err)
-			errors++
-			continue
-		}
-		if existing {
-			log.Printf("[gmail] duplicate msg=%s subj=%q — skipping", msgMeta.Id, subj)
-			processed++
-			continue
-		}
-
 		htmlBody := extractHTMLBody(msg.Payload)
 
 		result, ok := s.parser.Classify(subj, from, htmlBody)
@@ -214,9 +218,10 @@ func (s *Service) pollOnce() error {
 			msgMeta.Id, result.Counterparty, result.Amount, result.Note, result.VenmoTxnID)
 	}
 
-	s.lastPoll = watermark.Add(time.Second)
-	log.Printf("[gmail] poll complete: %d processed, %d ingested, %d skipped, %d errors (watermark=%s)",
-		len(resp.Messages), ingested, skipped, errors, watermark.Format(time.RFC3339))
+	if ingested > 0 || skipped > 0 || errors > 0 {
+		log.Printf("[gmail] poll complete: %d fetched (%d already known), %d ingested, %d skipped, %d errors (since=%s)",
+			len(allMessages), processed, ingested, skipped, errors, since.Format(time.RFC3339))
+	}
 	return nil
 }
 
@@ -245,10 +250,17 @@ func (s *Service) recordTransaction(gmailMsgID, subject, from, body string, rece
 	}
 	defer tx.Rollback(context.Background())
 
+	txnDate := r.TxnDate
+	if txnDate.IsZero() {
+		txnDate = receivedAt.UTC().Truncate(24 * time.Hour)
+	}
+
 	var txnID string
 	err = tx.QueryRow(context.Background(), `
 		insert into transactions (venmo_txn_id, txn_type, amount, counterparty, venmo_handle, note, txn_date, gmail_message_id)
 		values ($1, $2, $3, $4, $5, $6, $7, $8)
+		on conflict (venmo_txn_id) where venmo_txn_id is not null
+		do update set gmail_message_id = transactions.gmail_message_id
 		returning id
 	`,
 		sOrNil(r.VenmoTxnID),
@@ -257,7 +269,7 @@ func (s *Service) recordTransaction(gmailMsgID, subject, from, body string, rece
 		r.Counterparty,
 		sOrNil(r.VenmoHandle),
 		sOrNil(venmo.CleanNote(r.Note)),
-		r.TxnDate,
+		txnDate,
 		gmailMsgID,
 	).Scan(&txnID)
 	if err != nil {

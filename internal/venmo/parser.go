@@ -66,7 +66,7 @@ func classifyEmailType(subject string) int {
 		return typeStatement
 	case strings.Contains(subj, "paid you"):
 		return typePaymentReceived
-	case rePaidToAccount.MatchString(subj): // "Matt Ferreri paid $10.00 to your Venmo account."
+	case rePaidToAccount.MatchString(subj): // "Alex Taylor paid $10.00 to your Venmo account."
 		return typePaymentReceived
 	case strings.Contains(subj, "You paid"):
 		return typePaymentSent
@@ -97,7 +97,7 @@ var (
 func (p *Parser) parsePaymentReceived(subject, body string) (*ClassifyResult, bool) {
 	r := &ClassifyResult{TxnType: models.TxnPaymentReceived}
 
-	// From subject: "Cara Doyle paid you $10.00"
+	// From subject: "Alice Rivera paid you $10.00"
 	if matches := rePaidReceived.FindStringSubmatch(subject); len(matches) >= 3 {
 		r.Counterparty = strings.TrimSpace(matches[1])
 		r.Amount = parseAmount(matches[2])

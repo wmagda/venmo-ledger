@@ -9,26 +9,26 @@ import (
 
 func TestClassify_PaymentReceived(t *testing.T) {
 	body := `<html>
-		<p class="profile-image"><img alt="Cara Doyle image" src="..."></p>
-		<p class="text-center secondary-text title">Cara Doyle paid you</p>
+		<p class="profile-image"><img alt="Alice Rivera image" src="..."></p>
+		<p class="text-center secondary-text title">Alice Rivera paid you</p>
 		<div class="amount-container__amount-text">10</div>
 		<div class="amount-container__text-high">00</div>
 		<p class="transaction-note secondary-text">Class</p>
 		<h3>Date</h3><p>Jun 22, 2026</p>
-		<h3>Transaction ID</h3><p>4625556596387212986</p>
+		<h3>Transaction ID</h3><p>4100000000000000001</p>
 		<h3>Sent to</h3><p> @youraccount </p>
 	</html>`
 
 	p := New()
-	result, ok := p.Classify("Cara Doyle paid you $10.00", "Venmo <venmo@venmo.com>", body)
+	result, ok := p.Classify("Alice Rivera paid you $10.00", "Venmo <venmo@venmo.com>", body)
 	if !ok {
 		t.Fatal("expected classified")
 	}
 	if result.TxnType != models.TxnPaymentReceived {
 		t.Errorf("type: got %s, want payment_received", result.TxnType)
 	}
-	if result.Counterparty != "Cara Doyle" {
-		t.Errorf("counterparty: got %q, want Cara Doyle", result.Counterparty)
+	if result.Counterparty != "Alice Rivera" {
+		t.Errorf("counterparty: got %q, want Alice Rivera", result.Counterparty)
 	}
 	if result.Amount != 10.00 {
 		t.Errorf("amount: got %.2f, want 10.00", result.Amount)
@@ -36,7 +36,7 @@ func TestClassify_PaymentReceived(t *testing.T) {
 	if result.Note != "Class" {
 		t.Errorf("note: got %q, want Class", result.Note)
 	}
-	if result.VenmoTxnID != "4625556596387212986" {
+	if result.VenmoTxnID != "4100000000000000001" {
 		t.Errorf("txn id: got %s", result.VenmoTxnID)
 	}
 	if result.VenmoHandle != "" {
@@ -50,45 +50,45 @@ func TestClassify_PaymentReceived(t *testing.T) {
 func TestClassify_PaymentReceived_ReceivedFromHandle(t *testing.T) {
 	// Payer's handle should come from "Received from", never "Sent to".
 	body := `<html>
-		<p class="profile-image"><img alt="Cara Doyle image" src="..."></p>
+		<p class="profile-image"><img alt="Alice Rivera image" src="..."></p>
 		<div class="amount-container__amount-text">10</div>
 		<div class="amount-container__text-high">00</div>
 		<h3>Date</h3><p>Jun 22, 2026</p>
-		<h3>Transaction ID</h3><p>4625556596387212986</p>
-		<h3>Sent to</h3><p> @salsacollective </p>
-		<h3>Received from</h3><p> @caradoyle </p>
+		<h3>Transaction ID</h3><p>4100000000000000001</p>
+		<h3>Sent to</h3><p> @yourorg </p>
+		<h3>Received from</h3><p> @alicerivera </p>
 	</html>`
 
 	p := New()
-	result, ok := p.Classify("Cara Doyle paid you $10.00", "Venmo <venmo@venmo.com>", body)
+	result, ok := p.Classify("Alice Rivera paid you $10.00", "Venmo <venmo@venmo.com>", body)
 	if !ok {
 		t.Fatal("expected classified")
 	}
-	if result.VenmoHandle != "@caradoyle" {
-		t.Errorf("handle: got %q, want @caradoyle", result.VenmoHandle)
+	if result.VenmoHandle != "@alicerivera" {
+		t.Errorf("handle: got %q, want @alicerivera", result.VenmoHandle)
 	}
 }
 
 func TestClassify_PaymentReceived_HundredDollars(t *testing.T) {
 	body := `<html>
-		<p class="profile-image"><img alt="Irenia Nelson image" src="..."></p>
+		<p class="profile-image"><img alt="Morgan Lee image" src="..."></p>
 		<div class="amount-container__amount-text">100</div>
 		<div class="amount-container__text-high">00</div>
 		<p class="transaction-note secondary-text">June</p>
 		<h3>Date</h3><p>Jun 10, 2026</p>
-		<h3>Transaction ID</h3><p>4616890265482993068</p>
+		<h3>Transaction ID</h3><p>4100000000000000002</p>
 		<h3>Sent to</h3><p> @youraccount </p>
 	</html>`
 
 	p := New()
-	result, ok := p.Classify("Irenia Nelson paid you $100.00", "Venmo <venmo@venmo.com>", body)
+	result, ok := p.Classify("Morgan Lee paid you $100.00", "Venmo <venmo@venmo.com>", body)
 	if !ok {
 		t.Fatal("expected classified")
 	}
 	if result.Amount != 100.00 {
 		t.Errorf("amount: got %.2f, want 100.00", result.Amount)
 	}
-	if result.Counterparty != "Irenia Nelson" {
+	if result.Counterparty != "Morgan Lee" {
 		t.Errorf("counterparty: got %q", result.Counterparty)
 	}
 	if result.Note != "June" {
@@ -178,10 +178,10 @@ func TestIsVenmoPaymentEmail(t *testing.T) {
 		from    string
 		want    bool
 	}{
-		{"Cara Doyle paid you $10.00", "Venmo <venmo@venmo.com>", true},
+		{"Alice Rivera paid you $10.00", "Venmo <venmo@venmo.com>", true},
 		{"You paid John Doe $25.00", "Venmo <venmo@venmo.com>", true},
 		{"Your May 2026 statement is ready", "Venmo <venmo@venmo.com>", false},
-		{"Cara Doyle paid you $10.00", "someone@example.com", false},
+		{"Alice Rivera paid you $10.00", "someone@example.com", false},
 	}
 	for _, tt := range tests {
 		got := IsVenmoPaymentEmail(tt.subject, tt.from)
